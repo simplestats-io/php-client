@@ -2,6 +2,29 @@
 
 All notable changes to `php-client` will be documented in this file.
 
+## v1.1.0 - 2026-12-01
+
+### Added
+
+- **Bot filtering:** `trackVisitor()` no longer sends visitors whose user agent belongs to a bot, crawler, headless browser or HTTP library (e.g. curl), and returns an empty array for them. It uses `matomo/device-detector` with the same rules as the SimpleStats backend and fails open: a missing user agent or a failing detection still sends the visitor.
+- **File cache for the detector rules:** the parsed rules are kept as small PHP files in a private per-user directory of the system temp dir, so they are not parsed again in every request (OPcache keeps them in memory). The new `bot_detection_cache` option replaces it with your own `DeviceDetector\Cache\CacheInterface`.
+- **Shared tracking rules** in `SimpleStatsIo\PhpClient\Rules` (visitor hash, host, page path, page view rules, tracking codes, subscription interval, bot detection), used by the SimpleStats backend and the Laravel client as well.
+
+### Fixed
+
+- Hosts are lowercased with `mb_strtolower`, so non-ASCII hosts compare correctly.
+- An array value in the query string (e.g. `?utm_source[]=x`) no longer throws.
+
+### Upgrade notes
+
+- New dependency: `matomo/device-detector ^6.5`.
+
+### What's Changed
+
+* Bump actions/checkout from 6 to 7 by @dependabot[bot] in https://github.com/simplestats-io/php-client/pull/5
+
+**Full Changelog**: https://github.com/simplestats-io/php-client/compare/v1.0.2...v1.1.0
+
 ## v1.0.2 - 2026-06-02
 
 ### What's Changed
