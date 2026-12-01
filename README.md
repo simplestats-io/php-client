@@ -53,23 +53,21 @@ Pass a configuration array when creating the client:
 
 ```php
 $client = new SimplestatsClient([
-    'api_token'   => 'your-api-token',             // Required
-    'api_url'     => 'https://simplestats.io/api/v1/', // Optional (default: SaaS URL)
-    'timeout'     => 5,                             // Optional, seconds (default: 5)
-    'max_retries' => 3,                             // Optional (default: 3)
-    'enabled'     => true,                          // Optional (default: true)
-    'bot_detection_cache' => null,                  // Optional, a DeviceDetector\Cache\CacheInterface (default: file cache in the temp dir)
+    'api_token'           => 'your-api-token',                 // Required
+    'api_url'             => 'https://simplestats.io/api/v1/', // Optional
+    'timeout'             => 5,                                // Optional
+    'max_retries'         => 3,                                // Optional
+    'enabled'             => true,                             // Optional
+    'bot_detection_cache' => null,                             // Optional
 ]);
 ```
 
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `api_token` | string | (required) | Your project API token from SimpleStats |
-| `api_url` | string | `https://simplestats.io/api/v1/` | API base URL (change for self-hosted) |
-| `timeout` | int | `5` | HTTP request timeout in seconds |
-| `max_retries` | int | `3` | Number of retries on transient failures |
-| `enabled` | bool | `true` | Set to `false` to disable all tracking |
-| `bot_detection_cache` | `DeviceDetector\Cache\CacheInterface` | file cache in the temp dir | Cache for the bot detection, see [Bot Filtering](#bot-filtering) |
+- **`api_token`** (string, required): your project API token from SimpleStats.
+- **`api_url`** (string, default `https://simplestats.io/api/v1/`): API base URL, change it for self-hosted.
+- **`timeout`** (int, default `5`): HTTP request timeout in seconds.
+- **`max_retries`** (int, default `3`): number of retries on transient failures.
+- **`enabled`** (bool, default `true`): set to `false` to disable all tracking.
+- **`bot_detection_cache`** (`DeviceDetector\Cache\CacheInterface`, default: file cache in the temp dir): cache for the bot detection, see [Bot Filtering](#bot-filtering).
 
 When tracking is disabled, all methods return an empty array without making any HTTP requests.
 
