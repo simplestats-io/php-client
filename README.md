@@ -199,6 +199,21 @@ $hash = VisitorHashGenerator::generate(
 
 The generator creates a SHA-256 hash from IP + User-Agent + date + secret key, truncated to 32 characters. The daily date rotation ensures hashes are not persistent across days, keeping visitor tracking fully anonymous.
 
+## Tracking Rules
+
+The `SimpleStatsIo\PhpClient\Rules` namespace holds the framework-agnostic rules that the SimpleStats backend and the [Laravel Client](https://github.com/simplestats-io/laravel-client) use as well, so all of them track identically. You can use them in your own integration:
+
+| Class | Purpose |
+|---|---|
+| `VisitorHash::make($ip, $userAgent, $day, $salt)` | The daily rotating visitor hash (used by `VisitorHashGenerator`) |
+| `Host::extract($url)` / `Host::isOwn($url, $ownDomains)` | Bare host without `www.`, and whether it is one of your own domains (subdomains are not) |
+| `PagePath::normalize($path)` | Page path as SimpleStats stores it, `null` for assets and files that are no pages |
+| `PageView::qualifies($method, $status, $contentType, $headers)` | Whether a request is a page view a person saw (no prefetch, no XHR, an HTML response) |
+| `TrackingCodes::resolve($query)` | UTM parameters and their aliases from a query array |
+| `SubscriptionInterval::fromBillingCycle($unit, $count)` | Maps a billing cycle (e.g. `month` x 3) to the `interval` of a subscription payment |
+
+Headers are passed as an array with lowercase names.
+
 ## Error Handling
 
 The client throws specific exceptions you can catch:

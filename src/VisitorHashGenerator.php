@@ -2,6 +2,8 @@
 
 namespace SimpleStatsIo\PhpClient;
 
+use SimpleStatsIo\PhpClient\Rules\VisitorHash;
+
 final class VisitorHashGenerator
 {
     /**
@@ -17,9 +19,6 @@ final class VisitorHashGenerator
         string $secretKey,
         ?string $date = null
     ): string {
-        $date = $date ?? date('Y-m-d');
-        $hash = hash('sha256', $ip.$userAgent.$date.$secretKey);
-
-        return substr($hash, 0, 32);
+        return VisitorHash::make($ip, $userAgent, $date ?? date('Y-m-d'), $secretKey);
     }
 }
