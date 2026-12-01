@@ -6,6 +6,8 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use SimpleStatsIo\PhpClient\Exceptions\ApiRequestFailed;
+use SimpleStatsIo\PhpClient\Rules\Bot;
+use Throwable;
 
 final class SimplestatsClient
 {
@@ -22,7 +24,8 @@ final class SimplestatsClient
     }
 
     /**
-     * Track a unique visitor.
+     * Track a unique visitor. Visitors whose user agent is a bot are not sent
+     * (an empty array is returned), a visitor without a user agent is sent.
      *
      * @return array<string, mixed>
      *
@@ -33,7 +36,7 @@ final class SimplestatsClient
         ?TrackingData $trackingData = null,
         ?DateTimeInterface $time = null
     ): array {
-        if (! $this->config->enabled) {
+        if (! $this->config->enabled || $this->isBot($trackingData)) {
             return [];
         }
 
@@ -202,6 +205,20 @@ final class SimplestatsClient
         $clone = clone $time;
 
         return $clone->setTimezone(new DateTimeZone('UTC'))->format(self::TIME_FORMAT);
+    }
+
+    private function isBot(?TrackingData $trackingData): bool
+    {
+        if ($trackingData === null || $trackingData->userAgent === null || $trackingData->userAgent === '') {
+            return false;
+        }
+
+        try {
+            // TrackingData::fromGlobals() urlencodes the user agent, the backend decodes it the same way.
+            return Bot::isBot(urldecode($trackingData->userAgent), $this->config->botDetectionCache);
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function now(): DateTimeImmutable

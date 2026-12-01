@@ -1,5 +1,6 @@
 <?php
 
+use DeviceDetector\Cache\StaticCache;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -7,6 +8,8 @@ use GuzzleHttp\Psr7\Response;
 use SimpleStatsIo\PhpClient\Exceptions\ApiRequestFailed;
 use SimpleStatsIo\PhpClient\SimplestatsClient;
 use SimpleStatsIo\PhpClient\TrackingData;
+
+const CHROME_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function createClient(array $responses, array &$history = []): SimplestatsClient
 {
@@ -56,7 +59,7 @@ it('includes TrackingData in trackVisitor payload', function () {
 
     $tracking = new TrackingData(
         ip: '1.2.3.4',
-        userAgent: 'Mozilla/5.0',
+        userAgent: CHROME_USER_AGENT,
         source: 'google',
         medium: 'cpc',
     );
@@ -66,9 +69,72 @@ it('includes TrackingData in trackVisitor payload', function () {
 
     $payload = lastRequestPayload($history);
     expect($payload['ip'])->toBe('1.2.3.4')
-        ->and($payload['user_agent'])->toBe('Mozilla/5.0')
+        ->and($payload['user_agent'])->toBe(CHROME_USER_AGENT)
         ->and($payload['track_source'])->toBe('google')
         ->and($payload['track_medium'])->toBe('cpc');
+});
+
+it('does not send a visitor whose user agent is a bot', function (string $userAgent) {
+    $history = [];
+    $client = createClient([new Response(200, [], '{}')], $history);
+
+    $result = $client->trackVisitor('hash123', new TrackingData(userAgent: $userAgent));
+
+    expect($result)->toBe([])
+        ->and($history)->toBeEmpty();
+})->with([
+    'googlebot' => [urlencode('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')],
+    'curl' => ['curl/8.4.0'],
+    'headless chrome' => [urlencode('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36')],
+]);
+
+it('sends a browser visitor with the url-encoded user agent of fromGlobals()', function () {
+    $history = [];
+    $client = createClient([new Response(200, [], '{}')], $history);
+
+    $client->trackVisitor('hash123', new TrackingData(userAgent: urlencode(CHROME_USER_AGENT)));
+
+    expect($history)->toHaveCount(1);
+});
+
+it('sends a visitor without a user agent', function (?TrackingData $trackingData) {
+    $history = [];
+    $client = createClient([new Response(200, [], '{}')], $history);
+
+    $client->trackVisitor('hash123', $trackingData);
+
+    expect($history)->toHaveCount(1);
+})->with([
+    'no tracking data' => [null],
+    'no user agent' => [fn () => new TrackingData(ip: '1.2.3.4')],
+]);
+
+it('sends the visitor when the bot detection fails', function () {
+    $history = [];
+    $mock = new MockHandler([new Response(200, [], '{}')]);
+    $stack = HandlerStack::create($mock);
+    $stack->push(Middleware::history($history));
+
+    $client = new SimplestatsClient([
+        'api_token' => 'test-token',
+        'handler' => $stack,
+        'bot_detection_cache' => new class extends StaticCache
+        {
+            public function fetch(string $id)
+            {
+                throw new RuntimeException('cache down');
+            }
+
+            public function contains(string $id): bool
+            {
+                throw new RuntimeException('cache down');
+            }
+        },
+    ]);
+
+    $client->trackVisitor('hash123', new TrackingData(userAgent: 'curl/8.4.0'));
+
+    expect($history)->toHaveCount(1);
 });
 
 /**

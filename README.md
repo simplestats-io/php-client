@@ -58,6 +58,7 @@ $client = new SimplestatsClient([
     'timeout'     => 5,                             // Optional, seconds (default: 5)
     'max_retries' => 3,                             // Optional (default: 3)
     'enabled'     => true,                          // Optional (default: true)
+    'bot_detection_cache' => null,                  // Optional, a DeviceDetector\Cache\CacheInterface (default: file cache in the temp dir)
 ]);
 ```
 
@@ -68,6 +69,7 @@ $client = new SimplestatsClient([
 | `timeout` | int | `5` | HTTP request timeout in seconds |
 | `max_retries` | int | `3` | Number of retries on transient failures |
 | `enabled` | bool | `true` | Set to `false` to disable all tracking |
+| `bot_detection_cache` | `DeviceDetector\Cache\CacheInterface` | file cache in the temp dir | Cache for the bot detection, see [Bot Filtering](#bot-filtering) |
 
 When tracking is disabled, all methods return an empty array without making any HTTP requests.
 
@@ -83,6 +85,21 @@ $client->trackVisitor(
     trackingData: $trackingData,
     time: new DateTimeImmutable() // optional, defaults to now
 );
+```
+
+#### Bot Filtering
+
+`trackVisitor()` does not send visitors whose user agent belongs to a bot, crawler, headless browser or HTTP library (e.g. curl), and returns an empty array for them, just like when tracking is disabled. The check uses [matomo/device-detector](https://github.com/matomo-org/device-detector) and the same rules as the SimpleStats backend. A visitor without a user agent is sent, and if the detection fails for any reason, the visitor is sent as well.
+
+By default the parsed rules are kept as small PHP files in a private directory of the system temp dir (one directory per detector version, readable only by the PHP user), so they are not parsed again in every request, and OPcache keeps them in memory. If that directory cannot be used, the rules are parsed per request and tracking keeps working. To use your own cache instead, e.g. a PSR-16 cache through device-detector's bridge:
+
+```php
+use DeviceDetector\Cache\PSR16Bridge;
+
+$client = new SimplestatsClient([
+    'api_token' => 'your-api-token',
+    'bot_detection_cache' => new PSR16Bridge($yourPsr16Cache),
+]);
 ```
 
 ### Tracking User Registrations
@@ -205,6 +222,7 @@ The `SimpleStatsIo\PhpClient\Rules` namespace holds the framework-agnostic rules
 
 | Class | Purpose |
 |---|---|
+| `Bot::isBot($userAgent, $cache = null)` | Whether a user agent is a bot, crawler, headless browser or HTTP library (empty counts as bot) |
 | `VisitorHash::make($ip, $userAgent, $day, $salt)` | The daily rotating visitor hash (used by `VisitorHashGenerator`) |
 | `Host::extract($url)` / `Host::isOwn($url, $ownDomains)` | Bare host without `www.`, and whether it is one of your own domains (subdomains are not) |
 | `PagePath::normalize($path)` | Page path as SimpleStats stores it, `null` for assets and files that are no pages |
